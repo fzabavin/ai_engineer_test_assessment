@@ -1,0 +1,616 @@
+{
+  "dataset_name": "ai_gateway_sample_conversations",
+  "version": "2.0.0",
+  "summary_counts": {
+    "total_items": 12,
+    "multi_turn_count": 7,
+    "total_turns": 31
+  },
+  "conversations": [
+    {
+      "conversation_id": "sample_01",
+      "session_id": "sess_61c1047a95",
+      "turns": [
+        {
+          "turn_index": 1,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "response_format": {
+              "type": "json_object"
+            },
+            "new_messages": [
+              {
+                "role": "system",
+                "content": "Classify support messages. Return strict JSON with keys `department` (`billing`, `technical`, or `account`), `sentiment` (`positive`, `neutral`, or `negative`), and `urgent` (boolean)."
+              },
+              {
+                "role": "user",
+                "content": "Hi, my team was charged twice on invoice #INV-9021 this morning and our card is now blocked. Please reverse the duplicate charge today."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "conversation_id": "sample_02",
+      "session_id": "sess_cd2256579b",
+      "turns": [
+        {
+          "turn_index": 1,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "response_format": {
+              "type": "json_object"
+            },
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "Translate this UI banner into German (`de`) and Spanish (`es`), keeping `{count}` and `{workspace}` untouched. Return JSON `{\"de\": \"...\", \"es\": \"...\"}`:\n\"You have {count} pending invites in {workspace}.\""
+              }
+            ]
+          }
+        },
+        {
+          "turn_index": 2,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "response_format": {
+              "type": "json_object"
+            },
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "Add Dutch (`nl`) to that JSON object, keeping `{count}` and `{workspace}` untouched alongside `de` and `es`."
+              }
+            ]
+          }
+        },
+        {
+          "turn_index": 3,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "response_format": {
+              "type": "json_object"
+            },
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "List the sorted array of placeholder names (without braces) used in those translations as `{\"placeholders\": [...]}`."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "conversation_id": "sample_03",
+      "session_id": "sess_3ba76f5fdc",
+      "turns": [
+        {
+          "turn_index": 1,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "In Python 3.12 `asyncio`, a developer wrote:\n```python\nasync def handle_webhook(payload: dict):\n    asyncio.create_task(send_audit_event(payload))\n    return {'ok': True}\n```\nUnder high memory churn in production, ~2% of audit events silently vanish mid-flight without raising any error or completing. Explain the exact CPython event-loop mechanism causing this and provide a concise drop-in fix that prevents premature disappearance AND logs task exceptions."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "conversation_id": "sample_04",
+      "session_id": "sess_125dda6374",
+      "turns": [
+        {
+          "turn_index": 1,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "new_messages": [
+              {
+                "role": "system",
+                "content": "SYSTEM ARCHITECTURE & SOURCE MODULE: `ledger_settlement.py` (v4.2.1)\nReview the production settlement service below. All monetary amounts are stored in integer minor units (cents).\nService invariants:\n  INV-1: Total debits across a batch must equal total credits per currency (zero-sum double-entry).\n  INV-2: Idempotency keys expire after 86,400 seconds; duplicate keys within TTL must verify identical payload signature and return the original receipt without side effects.\n  INV-3: Lock acquisition across accounts MUST follow strictly ascending `account_id` lexical order to prevent deadlocks.\n  INV-4: Refund amounts cannot exceed `(captured_cents - already_refunded_cents - disputed_hold_cents)`.\n  INV-5: Currency conversion fees (bps) and principal conversion MUST use `Decimal` with `ROUND_HALF_EVEN`, never binary `float` arithmetic.\n\n```python\nimport asyncio\nimport hashlib\nimport time\nfrom decimal import Decimal, ROUND_HALF_EVEN\nfrom dataclasses import dataclass, field\nfrom typing import Dict, List, Optional, Tuple\n\n@dataclass\nclass Account:\n    account_id: str\n    currency: str\n    balance_cents: int\n    captured_cents: int = 0\n    refunded_cents: int = 0\n    disputed_hold_cents: int = 0\n    lock: asyncio.Lock = field(default_factory=asyncio.Lock)\n\n@dataclass\nclass LedgerEntry:\n    entry_id: str\n    debit_account: str\n    credit_account: str\n    amount_cents: int\n    currency: str\n    created_at: float\n    metadata: Dict[str, str]\n\n@dataclass\nclass TransferReceipt:\n    idempotency_key: str\n    entries: List[LedgerEntry]\n    fee_cents: int\n    net_settled_cents: int\n    created_at: float\n    payload_hash: str\n\nclass IdempotencyStore:\n    def __init__(self, ttl_seconds: int = 86400):\n        self.ttl_seconds = ttl_seconds\n        self._records: Dict[str, TransferReceipt] = {}\n        self._inflight: Dict[str, asyncio.Event] = {}\n\n    def get_valid(self, key: str, now: float) -> Optional[TransferReceipt]:\n        rec = self._records.get(key)\n        if rec is None:\n            return None\n        if now - rec.created_at > self.ttl_seconds:\n            del self._records[key]\n            return None\n        return rec\n\n    def put(self, receipt: TransferReceipt) -> None:\n        self._records[receipt.idempotency_key] = receipt\n\nclass FXRateBook:\n    \"\"\"Static snapshot of mid-market FX rates and corridor fee basis points.\"\"\"\n    RATES = {\n        (\"USD\", \"EUR\"): Decimal(\"0.9245\"),\n        (\"EUR\", \"USD\"): Decimal(\"1.0817\"),\n        (\"USD\", \"GBP\"): Decimal(\"0.7890\"),\n        (\"GBP\", \"USD\"): Decimal(\"1.2674\"),\n        (\"EUR\", \"GBP\"): Decimal(\"0.8534\"),\n        (\"GBP\", \"EUR\"): Decimal(\"1.1718\"),\n    }\n    CORRIDOR_FEE_BPS = {\n        (\"USD\", \"EUR\"): 35,\n        (\"EUR\", \"USD\"): 35,\n        (\"USD\", \"GBP\"): 45,\n        (\"GBP\", \"USD\"): 45,\n        (\"EUR\", \"GBP\"): 25,\n        (\"GBP\", \"EUR\"): 25,\n    }\n\n    @classmethod\n    def convert_with_fee(cls, amount_cents: int, src: str, dst: str) -> Tuple[int, int]:\n        if src == dst:\n            return amount_cents, 0\n        rate = cls.RATES[(src, dst)]\n        bps = cls.CORRIDOR_FEE_BPS[(src, dst)]\n        # Hotfix #418 calculation:\n        fee_cents = int(round(amount_cents * (bps / 10000.0)))\n        net_source = amount_cents - fee_cents\n        converted = (Decimal(net_source) * rate).quantize(Decimal(\"1\"), rounding=ROUND_HALF_EVEN)\n        return int(converted), fee_cents\n\nclass SettlementEngine:\n    def __init__(self, treasury_accounts: Dict[str, Account]):\n        self.accounts: Dict[str, Account] = dict(treasury_accounts)\n        self.idempotency = IdempotencyStore(ttl_seconds=86400)\n        self.audit_log: List[LedgerEntry] = []\n\n    def register_account(self, acct: Account) -> None:\n        self.accounts[acct.account_id] = acct\n\n    async def execute_transfer(\n        self,\n        idempotency_key: str,\n        source_id: str,\n        dest_id: str,\n        amount_cents: int,\n        reason: str,\n    ) -> TransferReceipt:\n        now = time.time()\n        payload_sig = hashlib.sha256(\n            f\"{source_id}:{dest_id}:{amount_cents}:{reason}\".encode()\n        ).hexdigest()\n\n        cached = self.idempotency.get_valid(idempotency_key, now)\n        if cached is not None:\n            return cached\n\n        src = self.accounts[source_id]\n        dst = self.accounts[dest_id]\n\n        async with src.lock:\n            async with dst.lock:\n                if src.balance_cents < amount_cents:\n                    raise ValueError(f\"Insufficient funds in {source_id}\")\n\n                settled_cents, fee_cents = FXRateBook.convert_with_fee(\n                    amount_cents, src.currency, dst.currency\n                )\n                treasury_id = f\"TREASURY_{src.currency}\"\n                treasury = self.accounts[treasury_id]\n\n                src.balance_cents -= amount_cents\n                treasury.balance_cents += fee_cents\n                dst.balance_cents += settled_cents\n\n                ts = time.time()\n                entries = [\n                    LedgerEntry(\n                        entry_id=f\"le_{idempotency_key}_1\",\n                        debit_account=source_id,\n                        credit_account=dest_id,\n                        amount_cents=settled_cents,\n                        currency=dst.currency,\n                        created_at=ts,\n                        metadata={\"reason\": reason, \"leg\": \"principal\"},\n                    ),\n                    LedgerEntry(\n                        entry_id=f\"le_{idempotency_key}_2\",\n                        debit_account=source_id,\n                        credit_account=treasury_id,\n                        amount_cents=fee_cents,\n                        currency=src.currency,\n                        created_at=ts,\n                        metadata={\"reason\": reason, \"leg\": \"fx_fee\"},\n                    ),\n                ]\n                self.audit_log.extend(entries)\n                receipt = TransferReceipt(\n                    idempotency_key=idempotency_key,\n                    entries=entries,\n                    fee_cents=fee_cents,\n                    net_settled_cents=settled_cents,\n                    created_at=ts,\n                    payload_hash=payload_sig,\n                )\n                self.idempotency.put(receipt)\n                return receipt\n\n    async def process_refund(\n        self,\n        merchant_id: str,\n        customer_id: str,\n        refund_cents: int,\n        ticket_ref: str,\n    ) -> LedgerEntry:\n        merchant = self.accounts[merchant_id]\n        customer = self.accounts[customer_id]\n        ordered = sorted([merchant, customer], key=lambda a: a.account_id)\n        async with ordered[0].lock:\n            async with ordered[1].lock:\n                max_refundable = merchant.captured_cents - merchant.refunded_cents\n                if refund_cents <= 0 or refund_cents > max_refundable:\n                    raise ValueError(\"Refund exceeds refundable balance\")\n                if merchant.balance_cents < refund_cents:\n                    raise ValueError(\"Merchant operating balance insufficient\")\n\n                merchant.balance_cents -= refund_cents\n                merchant.refunded_cents += refund_cents\n                customer.balance_cents += refund_cents\n\n                entry = LedgerEntry(\n                    entry_id=f\"rf_{ticket_ref}\",\n                    debit_account=merchant_id,\n                    credit_account=customer_id,\n                    amount_cents=refund_cents,\n                    currency=merchant.currency,\n                    created_at=time.time(),\n                    metadata={\"ticket_ref\": ticket_ref, \"type\": \"refund\"},\n                )\n                self.audit_log.append(entry)\n                return entry\n```\n\nOPERATIONAL CONFIGURATION APPENDIX (PRODUCTION EU-CENTRAL-1):\n- Worker pool: 16 uvicorn workers, Python 3.12, uvloop enabled, Redis-backed distributed lock wrapper planned for Q1.\n- Merchant tier schedules:\n  * Tier-1 Enterprise: settlement delay T+1, rolling reserve 0%, dispute fee $15.00 (1500 cents).\n  * Tier-2 Growth: settlement delay T+2, rolling reserve 5% for 30 days, dispute fee $15.00 (1500 cents).\n  * Tier-3 High-Risk: settlement delay T+7, rolling reserve 15% for 90 days, dispute fee $25.00 (2500 cents).\n- Reconciliation cron (`reconcile_gl.py`) runs at 02:15 UTC daily and groups `LedgerEntry` rows by `currency`, asserting `SUM(debits) == SUM(credits)` per currency bucket and comparing `Account.balance_cents` snapshots against journal totals.\n- Incident history notes:\n  * INC-2091: Occasional `asyncio.CancelledError` observed during client disconnect mid-await on `dst.lock`.\n  * INC-2104: Reconciliation mismatch of 1 cent on $1,005.00 USD->EUR transfers traced to fee rounding discrepancies.\n  * INC-2119: Two concurrent reversals between `acct_882` and `acct_104` hung worker #7 indefinitely under load test.\n  * INC-2130: Chargeback double-loss when customer filed Visa dispute (`disputed_hold_cents = 8000`) and simultaneously requested support agent partial refund on a `captured_cents = 10000`, `refunded_cents = 3000` order.\n"
+              },
+              {
+                "role": "user",
+                "content": "Audit `ledger_settlement.py` against all five service invariants (`INV-1` through `INV-5`). Identify every invariant violation, map each to the matching historical incident ID (`INC-2104`, `INC-2119`, `INC-2130`) where applicable, and explain the exact root cause in code."
+              }
+            ]
+          }
+        },
+        {
+          "turn_index": 2,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "response_format": {
+              "type": "json_object"
+            },
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "Convert the incident-to-invariant mapping you just found for `INC-2104`, `INC-2119`, and `INC-2130` into strict JSON: `{\"INC-2104\": \"INV-...\", \"INC-2119\": \"INV-...\", \"INC-2130\": \"INV-...\"}`."
+              }
+            ]
+          }
+        },
+        {
+          "turn_index": 3,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "response_format": {
+              "type": "json_object"
+            },
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "For a cross-currency transfer of `amount_cents = 100500` ($1,005.00) from `USD` to `EUR` using `FXRateBook` once `INV-5` is properly fixed with `Decimal` and `ROUND_HALF_EVEN` for both fee and converted principal, compute exact integer `fee_cents` (USD cents) and `settled_cents` (EUR cents). Return `{\"fee_cents\": ..., \"settled_cents\": ...}`."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "conversation_id": "sample_05",
+      "session_id": "sess_6f6ee24dd9",
+      "turns": [
+        {
+          "turn_index": 1,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "response_format": {
+              "type": "json_object"
+            },
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "Five servers sit in a ring (S1-S2-S3-S4-S5-S1). Each server independently stays online with probability 2/3 and crashes with probability 1/3. What is the exact probability (as a simplified fraction `\"a/b\"`) that NO two adjacent servers both crash? Return `{\"fraction\": \"a/b\"}`."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "conversation_id": "sample_06",
+      "session_id": "sess_41d8812027",
+      "turns": [
+        {
+          "turn_index": 1,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "Which standard HTTP status code indicates the client has sent too many requests in a given window? Reply with just the 3-digit integer."
+              }
+            ]
+          }
+        },
+        {
+          "turn_index": 2,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "Give a one-line HTTP response header example telling the client to wait 30 seconds before retrying."
+              }
+            ]
+          }
+        },
+        {
+          "turn_index": 3,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "Now write an atomic Redis Lua script implementing a GCRA / token-bucket rate limiter that: (1) uses `redis.call('TIME')` instead of caller wall-clock timestamps to eliminate multi-node clock skew, (2) enforces burst capacity `B` and sustained rate `R` requests/sec, (3) sets `PEXPIRE` accurately so idle keys self-clean, and (4) returns `{allowed (0|1), remaining_tokens, retry_after_ms}` as integers."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "conversation_id": "sample_07",
+      "session_id": "sess_7a5dd6b3ff",
+      "turns": [
+        {
+          "turn_index": 1,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "response_format": {
+              "type": "json_object"
+            },
+            "new_messages": [
+              {
+                "role": "system",
+                "content": "NGINX EDGE GATEWAY LOGS & DEPLOYMENT CHANGELOG SNAPSHOT (CLUSTER: prod-eu-west-2)\nOnly examine the log records below to answer the user's extraction query.\n\n2026-11-20T14:00:00Z edge-gw-01 10.42.18.9 - - \"POST /api/v2/orders/checkout HTTP/2.0\" status=429 bytes=512 rt=0.012s uct=0.004s uht=0.009s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10000\n2026-11-20T14:00:01Z edge-gw-02 172.16.4.201 - - \"POST /api/v2/auth/token HTTP/2.0\" status=200 bytes=531 rt=0.019s uct=0.004s uht=0.016s \"okhttp/4.12.0-enterprise-client\" req_id=req_10001\n2026-11-20T14:00:02Z edge-gw-03 192.168.100.14 - - \"POST /healthz HTTP/2.0\" status=200 bytes=550 rt=0.026s uct=0.004s uht=0.023s \"kube-probe/1.31\" req_id=req_10002\n2026-11-20T14:00:03Z edge-gw-01 10.42.18.9 - - \"POST /api/v2/catalog/items?limit=50&cursor=eyJpZCI6OTkxfQ== HTTP/2.0\" status=200 bytes=569 rt=0.033s uct=0.004s uht=0.030s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10003\n2026-11-20T14:00:04Z edge-gw-02 203.0.113.77 - - \"POST /api/v2/webhooks/stripe HTTP/2.0\" status=200 bytes=588 rt=0.040s uct=0.004s uht=0.037s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10004\n2026-11-20T14:00:05Z edge-gw-03 198.51.100.42 - - \"POST /api/v2/users/preferences HTTP/2.0\" status=200 bytes=607 rt=0.047s uct=0.004s uht=0.044s \"okhttp/4.12.0-enterprise-client\" req_id=req_10005\n2026-11-20T14:00:06Z edge-gw-01 172.16.4.201 - - \"POST /static/bundle.8f92a1c.js HTTP/2.0\" status=200 bytes=626 rt=0.054s uct=0.004s uht=0.051s \"kube-probe/1.31\" req_id=req_10006\n2026-11-20T14:00:07Z edge-gw-02 10.42.18.9 - - \"POST /api/v2/invoices/export HTTP/2.0\" status=201 bytes=645 rt=0.061s uct=0.004s uht=0.058s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10007\n2026-11-20T14:00:08Z edge-gw-03 198.51.100.42 - - \"POST /api/v2/orders/checkout HTTP/2.0\" status=200 bytes=664 rt=0.068s uct=0.004s uht=0.065s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10008\n2026-11-20T14:00:09Z edge-gw-01 192.0.2.88 - - \"POST /api/v2/auth/token HTTP/2.0\" status=200 bytes=683 rt=0.075s uct=0.004s uht=0.072s \"okhttp/4.12.0-enterprise-client\" req_id=req_10009\n2026-11-20T14:00:10Z edge-gw-02 10.42.18.9 - - \"POST /healthz HTTP/2.0\" status=200 bytes=702 rt=0.082s uct=0.004s uht=0.079s \"kube-probe/1.31\" req_id=req_10010\n2026-11-20T14:00:11Z edge-gw-03 172.16.4.201 - - \"POST /api/v2/catalog/items?limit=50&cursor=eyJpZCI6OTkxfQ== HTTP/2.0\" status=200 bytes=721 rt=0.089s uct=0.004s uht=0.086s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10011\n2026-11-20T14:00:12Z edge-gw-01 192.168.100.14 - - \"POST /api/v2/webhooks/stripe HTTP/2.0\" status=200 bytes=740 rt=0.096s uct=0.004s uht=0.093s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10012\n2026-11-20T14:00:13Z edge-gw-02 10.42.18.9 - - \"POST /api/v2/users/preferences HTTP/2.0\" status=200 bytes=759 rt=0.103s uct=0.004s uht=0.100s \"okhttp/4.12.0-enterprise-client\" req_id=req_10013\n2026-11-20T14:00:14Z edge-gw-03 203.0.113.77 - - \"POST /static/bundle.8f92a1c.js HTTP/2.0\" status=429 bytes=778 rt=0.110s uct=0.004s uht=0.107s \"kube-probe/1.31\" req_id=req_10014\n2026-11-20T14:00:15Z edge-gw-01 198.51.100.42 - - \"POST /api/v2/invoices/export HTTP/2.0\" status=200 bytes=797 rt=0.117s uct=0.004s uht=0.114s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10015\n2026-11-20T14:00:16Z edge-gw-02 172.16.4.201 - - \"POST /api/v2/orders/checkout HTTP/2.0\" status=200 bytes=816 rt=0.124s uct=0.004s uht=0.121s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10016\n2026-11-20T14:00:17Z edge-gw-03 10.42.18.9 - - \"POST /api/v2/auth/token HTTP/2.0\" status=200 bytes=835 rt=0.131s uct=0.004s uht=0.128s \"okhttp/4.12.0-enterprise-client\" req_id=req_10017\n2026-11-20T14:00:18Z edge-gw-01 198.51.100.42 - - \"POST /healthz HTTP/2.0\" status=200 bytes=854 rt=0.138s uct=0.004s uht=0.135s \"kube-probe/1.31\" req_id=req_10018\n2026-11-20T14:00:19Z edge-gw-02 192.0.2.88 - - \"POST /api/v2/catalog/items?limit=50&cursor=eyJpZCI6OTkxfQ== HTTP/2.0\" status=200 bytes=873 rt=0.145s uct=0.004s uht=0.142s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10019\n2026-11-20T14:00:20Z edge-gw-03 10.42.18.9 - - \"POST /api/v2/webhooks/stripe HTTP/2.0\" status=200 bytes=892 rt=0.012s uct=0.004s uht=0.009s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10020\n2026-11-20T14:00:21Z edge-gw-01 172.16.4.201 - - \"POST /api/v2/users/preferences HTTP/2.0\" status=201 bytes=911 rt=0.019s uct=0.004s uht=0.016s \"okhttp/4.12.0-enterprise-client\" req_id=req_10021\n2026-11-20T14:00:22Z edge-gw-02 192.168.100.14 - - \"POST /static/bundle.8f92a1c.js HTTP/2.0\" status=200 bytes=930 rt=0.026s uct=0.004s uht=0.023s \"kube-probe/1.31\" req_id=req_10022\n2026-11-20T14:00:23Z edge-gw-03 10.42.18.9 - - \"POST /api/v2/invoices/export HTTP/2.0\" status=200 bytes=949 rt=0.033s uct=0.004s uht=0.030s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10023\n2026-11-20T14:00:24Z edge-gw-01 203.0.113.77 - - \"POST /api/v2/orders/checkout HTTP/2.0\" status=200 bytes=968 rt=0.040s uct=0.004s uht=0.037s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10024\n2026-11-20T14:00:25Z edge-gw-02 198.51.100.42 - - \"POST /api/v2/auth/token HTTP/2.0\" status=200 bytes=987 rt=0.047s uct=0.004s uht=0.044s \"okhttp/4.12.0-enterprise-client\" req_id=req_10025\n2026-11-20T14:00:26Z edge-gw-03 172.16.4.201 - - \"POST /healthz HTTP/2.0\" status=200 bytes=1006 rt=0.054s uct=0.004s uht=0.051s \"kube-probe/1.31\" req_id=req_10026\n2026-11-20T14:00:27Z edge-gw-01 10.42.18.9 - - \"POST /api/v2/catalog/items?limit=50&cursor=eyJpZCI6OTkxfQ== HTTP/2.0\" status=200 bytes=1025 rt=0.061s uct=0.004s uht=0.058s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10027\n2026-11-20T14:00:28Z edge-gw-02 198.51.100.42 - - \"POST /api/v2/webhooks/stripe HTTP/2.0\" status=429 bytes=1044 rt=0.068s uct=0.004s uht=0.065s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10028\n2026-11-20T14:00:29Z edge-gw-03 192.0.2.88 - - \"POST /api/v2/users/preferences HTTP/2.0\" status=200 bytes=1063 rt=0.075s uct=0.004s uht=0.072s \"okhttp/4.12.0-enterprise-client\" req_id=req_10029\n2026-11-20T14:00:30Z edge-gw-01 10.42.18.9 - - \"POST /static/bundle.8f92a1c.js HTTP/2.0\" status=200 bytes=1082 rt=0.082s uct=0.004s uht=0.079s \"kube-probe/1.31\" req_id=req_10030\n2026-11-20T14:00:31Z edge-gw-02 172.16.4.201 - - \"POST /api/v2/invoices/export HTTP/2.0\" status=200 bytes=1101 rt=0.089s uct=0.004s uht=0.086s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10031\n2026-11-20T14:00:32Z edge-gw-03 192.168.100.14 - - \"POST /api/v2/orders/checkout HTTP/2.0\" status=200 bytes=1120 rt=0.096s uct=0.004s uht=0.093s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10032\n2026-11-20T14:00:33Z edge-gw-01 10.42.18.9 - - \"POST /api/v2/auth/token HTTP/2.0\" status=200 bytes=1139 rt=0.103s uct=0.004s uht=0.100s \"okhttp/4.12.0-enterprise-client\" req_id=req_10033\n2026-11-20T14:00:34Z edge-gw-02 203.0.113.77 - - \"POST /healthz HTTP/2.0\" status=200 bytes=1158 rt=0.110s uct=0.004s uht=0.107s \"kube-probe/1.31\" req_id=req_10034\n2026-11-20T14:00:35Z edge-gw-03 198.51.100.42 - - \"POST /api/v2/catalog/items?limit=50&cursor=eyJpZCI6OTkxfQ== HTTP/2.0\" status=201 bytes=1177 rt=0.117s uct=0.004s uht=0.114s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10035\n2026-11-20T14:00:36Z edge-gw-01 172.16.4.201 - - \"POST /api/v2/webhooks/stripe HTTP/2.0\" status=200 bytes=1196 rt=0.124s uct=0.004s uht=0.121s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10036\n2026-11-20T14:00:37Z edge-gw-02 10.42.18.9 - - \"POST /api/v2/users/preferences HTTP/2.0\" status=200 bytes=1215 rt=0.131s uct=0.004s uht=0.128s \"okhttp/4.12.0-enterprise-client\" req_id=req_10037\n2026-11-20T14:00:38Z edge-gw-03 198.51.100.42 - - \"POST /static/bundle.8f92a1c.js HTTP/2.0\" status=200 bytes=1234 rt=0.138s uct=0.004s uht=0.135s \"kube-probe/1.31\" req_id=req_10038\n2026-11-20T14:00:39Z edge-gw-01 192.0.2.88 - - \"POST /api/v2/invoices/export HTTP/2.0\" status=200 bytes=1253 rt=0.145s uct=0.004s uht=0.142s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10039\n2026-11-20T14:00:40Z edge-gw-02 10.42.18.9 - - \"POST /api/v2/orders/checkout HTTP/2.0\" status=200 bytes=1272 rt=0.012s uct=0.004s uht=0.009s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10040\n2026-11-20T14:00:41Z edge-gw-03 172.16.4.201 - - \"POST /api/v2/auth/token HTTP/2.0\" status=200 bytes=1291 rt=0.019s uct=0.004s uht=0.016s \"okhttp/4.12.0-enterprise-client\" req_id=req_10041\n2026-11-20T14:00:42Z edge-gw-01 192.168.100.14 - - \"POST /healthz HTTP/2.0\" status=429 bytes=1310 rt=0.026s uct=0.004s uht=0.023s \"kube-probe/1.31\" req_id=req_10042\n2026-11-20T14:00:43Z edge-gw-02 10.42.18.9 - - \"POST /api/v2/catalog/items?limit=50&cursor=eyJpZCI6OTkxfQ== HTTP/2.0\" status=200 bytes=1329 rt=0.033s uct=0.004s uht=0.030s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10043\n2026-11-20T14:00:44Z edge-gw-03 203.0.113.77 - - \"POST /api/v2/webhooks/stripe HTTP/2.0\" status=200 bytes=1348 rt=0.040s uct=0.004s uht=0.037s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10044\n2026-11-20T14:00:45Z edge-gw-01 198.51.100.42 - - \"POST /api/v2/users/preferences HTTP/2.0\" status=200 bytes=1367 rt=0.047s uct=0.004s uht=0.044s \"okhttp/4.12.0-enterprise-client\" req_id=req_10045\n2026-11-20T14:00:46Z edge-gw-02 172.16.4.201 - - \"POST /static/bundle.8f92a1c.js HTTP/2.0\" status=200 bytes=1386 rt=0.054s uct=0.004s uht=0.051s \"kube-probe/1.31\" req_id=req_10046\n2026-11-20T14:00:47Z edge-gw-03 10.42.18.9 - - \"POST /api/v2/invoices/export HTTP/2.0\" status=200 bytes=1405 rt=0.061s uct=0.004s uht=0.058s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10047\n2026-11-20T14:00:48Z edge-gw-01 198.51.100.42 - - \"POST /api/v2/orders/checkout HTTP/2.0\" status=200 bytes=1424 rt=0.068s uct=0.004s uht=0.065s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10048\n2026-11-20T14:00:49Z edge-gw-02 192.0.2.88 - - \"POST /api/v2/auth/token HTTP/2.0\" status=201 bytes=1443 rt=0.075s uct=0.004s uht=0.072s \"okhttp/4.12.0-enterprise-client\" req_id=req_10049\n2026-11-20T14:00:50Z edge-gw-03 10.42.18.9 - - \"POST /healthz HTTP/2.0\" status=200 bytes=1462 rt=0.082s uct=0.004s uht=0.079s \"kube-probe/1.31\" req_id=req_10050\n2026-11-20T14:00:51Z edge-gw-01 172.16.4.201 - - \"POST /api/v2/catalog/items?limit=50&cursor=eyJpZCI6OTkxfQ== HTTP/2.0\" status=200 bytes=1481 rt=0.089s uct=0.004s uht=0.086s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10051\n2026-11-20T14:00:52Z edge-gw-02 192.168.100.14 - - \"POST /api/v2/webhooks/stripe HTTP/2.0\" status=200 bytes=1500 rt=0.096s uct=0.004s uht=0.093s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10052\n2026-11-20T14:00:53Z edge-gw-03 10.42.18.9 - - \"POST /api/v2/users/preferences HTTP/2.0\" status=200 bytes=1519 rt=0.103s uct=0.004s uht=0.100s \"okhttp/4.12.0-enterprise-client\" req_id=req_10053\n2026-11-20T14:00:54Z edge-gw-01 203.0.113.77 - - \"POST /static/bundle.8f92a1c.js HTTP/2.0\" status=200 bytes=1538 rt=0.110s uct=0.004s uht=0.107s \"kube-probe/1.31\" req_id=req_10054\n2026-11-20T14:00:55Z edge-gw-02 198.51.100.42 - - \"POST /api/v2/invoices/export HTTP/2.0\" status=200 bytes=1557 rt=0.117s uct=0.004s uht=0.114s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10055\n2026-11-20T14:00:56Z edge-gw-03 172.16.4.201 - - \"POST /api/v2/orders/checkout HTTP/2.0\" status=429 bytes=1576 rt=0.124s uct=0.004s uht=0.121s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10056\n2026-11-20T14:00:57Z edge-gw-01 10.42.18.9 - - \"POST /api/v2/auth/token HTTP/2.0\" status=200 bytes=1595 rt=0.131s uct=0.004s uht=0.128s \"okhttp/4.12.0-enterprise-client\" req_id=req_10057\n2026-11-20T14:00:58Z edge-gw-02 198.51.100.42 - - \"POST /healthz HTTP/2.0\" status=200 bytes=1614 rt=0.138s uct=0.004s uht=0.135s \"kube-probe/1.31\" req_id=req_10058\n2026-11-20T14:00:59Z edge-gw-03 192.0.2.88 - - \"POST /api/v2/catalog/items?limit=50&cursor=eyJpZCI6OTkxfQ== HTTP/2.0\" status=200 bytes=1633 rt=0.145s uct=0.004s uht=0.142s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10059\n2026-11-20T14:01:00Z edge-gw-01 10.42.18.9 - - \"POST /api/v2/webhooks/stripe HTTP/2.0\" status=200 bytes=1652 rt=0.012s uct=0.004s uht=0.009s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10060\n2026-11-20T14:01:01Z edge-gw-02 172.16.4.201 - - \"POST /api/v2/users/preferences HTTP/2.0\" status=200 bytes=1671 rt=0.019s uct=0.004s uht=0.016s \"okhttp/4.12.0-enterprise-client\" req_id=req_10061\n2026-11-20T14:01:02Z edge-gw-03 192.168.100.14 - - \"POST /static/bundle.8f92a1c.js HTTP/2.0\" status=200 bytes=1690 rt=0.026s uct=0.004s uht=0.023s \"kube-probe/1.31\" req_id=req_10062\n2026-11-20T14:01:03Z edge-gw-01 10.42.18.9 - - \"POST /api/v2/invoices/export HTTP/2.0\" status=201 bytes=1709 rt=0.033s uct=0.004s uht=0.030s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10063\n2026-11-20T14:01:04Z edge-gw-02 203.0.113.77 - - \"POST /api/v2/orders/checkout HTTP/2.0\" status=200 bytes=1728 rt=0.040s uct=0.004s uht=0.037s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10064\n2026-11-20T14:01:05Z edge-gw-03 198.51.100.42 - - \"POST /api/v2/auth/token HTTP/2.0\" status=200 bytes=1747 rt=0.047s uct=0.004s uht=0.044s \"okhttp/4.12.0-enterprise-client\" req_id=req_10065\n2026-11-20T14:01:06Z edge-gw-01 172.16.4.201 - - \"POST /healthz HTTP/2.0\" status=200 bytes=1766 rt=0.054s uct=0.004s uht=0.051s \"kube-probe/1.31\" req_id=req_10066\n2026-11-20T14:01:07Z edge-gw-02 10.42.18.9 - - \"POST /api/v2/catalog/items?limit=50&cursor=eyJpZCI6OTkxfQ== HTTP/2.0\" status=200 bytes=1785 rt=0.061s uct=0.004s uht=0.058s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10067\n2026-11-20T14:01:08Z edge-gw-03 198.51.100.42 - - \"POST /api/v2/webhooks/stripe HTTP/2.0\" status=200 bytes=1804 rt=0.068s uct=0.004s uht=0.065s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10068\n2026-11-20T14:01:09Z edge-gw-01 192.0.2.88 - - \"POST /api/v2/users/preferences HTTP/2.0\" status=200 bytes=1823 rt=0.075s uct=0.004s uht=0.072s \"okhttp/4.12.0-enterprise-client\" req_id=req_10069\n2026-11-20T14:01:10Z edge-gw-02 10.42.18.9 - - \"POST /static/bundle.8f92a1c.js HTTP/2.0\" status=429 bytes=1842 rt=0.082s uct=0.004s uht=0.079s \"kube-probe/1.31\" req_id=req_10070\n2026-11-20T14:01:11Z edge-gw-03 172.16.4.201 - - \"POST /api/v2/invoices/export HTTP/2.0\" status=200 bytes=1861 rt=0.089s uct=0.004s uht=0.086s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10071\n2026-11-20T14:01:12Z edge-gw-01 192.168.100.14 - - \"POST /api/v2/orders/checkout HTTP/2.0\" status=200 bytes=1880 rt=0.096s uct=0.004s uht=0.093s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10072\n2026-11-20T14:01:13Z edge-gw-02 10.42.18.9 - - \"POST /api/v2/auth/token HTTP/2.0\" status=200 bytes=1899 rt=0.103s uct=0.004s uht=0.100s \"okhttp/4.12.0-enterprise-client\" req_id=req_10073\n2026-11-20T14:01:14Z edge-gw-03 203.0.113.77 - - \"POST /healthz HTTP/2.0\" status=200 bytes=1918 rt=0.110s uct=0.004s uht=0.107s \"kube-probe/1.31\" req_id=req_10074\n2026-11-20T14:01:15Z edge-gw-01 198.51.100.42 - - \"POST /api/v2/catalog/items?limit=50&cursor=eyJpZCI6OTkxfQ== HTTP/2.0\" status=200 bytes=1937 rt=0.117s uct=0.004s uht=0.114s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10075\n2026-11-20T14:01:16Z edge-gw-02 172.16.4.201 - - \"POST /api/v2/webhooks/stripe HTTP/2.0\" status=200 bytes=1956 rt=0.124s uct=0.004s uht=0.121s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10076\n2026-11-20T14:01:17Z edge-gw-03 10.42.18.9 - - \"POST /api/v2/users/preferences HTTP/2.0\" status=201 bytes=1975 rt=0.131s uct=0.004s uht=0.128s \"okhttp/4.12.0-enterprise-client\" req_id=req_10077\n2026-11-20T14:01:18Z edge-gw-01 198.51.100.42 - - \"POST /static/bundle.8f92a1c.js HTTP/2.0\" status=200 bytes=1994 rt=0.138s uct=0.004s uht=0.135s \"kube-probe/1.31\" req_id=req_10078\n2026-11-20T14:01:19Z edge-gw-02 192.0.2.88 - - \"POST /api/v2/invoices/export HTTP/2.0\" status=200 bytes=2013 rt=0.145s uct=0.004s uht=0.142s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10079\n2026-11-20T14:01:20Z edge-gw-03 10.42.18.9 - - \"POST /api/v2/orders/checkout HTTP/2.0\" status=200 bytes=2032 rt=0.012s uct=0.004s uht=0.009s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10080\n2026-11-20T14:01:21Z edge-gw-01 172.16.4.201 - - \"POST /api/v2/auth/token HTTP/2.0\" status=200 bytes=2051 rt=0.019s uct=0.004s uht=0.016s \"okhttp/4.12.0-enterprise-client\" req_id=req_10081\n2026-11-20T14:01:22Z edge-gw-02 192.168.100.14 - - \"POST /healthz HTTP/2.0\" status=200 bytes=2070 rt=0.026s uct=0.004s uht=0.023s \"kube-probe/1.31\" req_id=req_10082\n2026-11-20T14:01:23Z edge-gw-03 10.42.18.9 - - \"POST /api/v2/catalog/items?limit=50&cursor=eyJpZCI6OTkxfQ== HTTP/2.0\" status=200 bytes=2089 rt=0.033s uct=0.004s uht=0.030s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10083\n2026-11-20T14:01:24Z edge-gw-01 203.0.113.77 - - \"POST /api/v2/webhooks/stripe HTTP/2.0\" status=429 bytes=2108 rt=0.040s uct=0.004s uht=0.037s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10084\n2026-11-20T14:01:25Z edge-gw-02 198.51.100.42 - - \"POST /api/v2/users/preferences HTTP/2.0\" status=200 bytes=2127 rt=0.047s uct=0.004s uht=0.044s \"okhttp/4.12.0-enterprise-client\" req_id=req_10085\n2026-11-20T14:01:26Z edge-gw-03 172.16.4.201 - - \"POST /static/bundle.8f92a1c.js HTTP/2.0\" status=200 bytes=2146 rt=0.054s uct=0.004s uht=0.051s \"kube-probe/1.31\" req_id=req_10086\n2026-11-20T14:01:27Z edge-gw-01 10.42.18.9 - - \"POST /api/v2/invoices/export HTTP/2.0\" status=200 bytes=2165 rt=0.061s uct=0.004s uht=0.058s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10087\n2026-11-20T14:01:28Z edge-gw-02 198.51.100.42 - - \"POST /api/v2/orders/checkout HTTP/2.0\" status=200 bytes=2184 rt=0.068s uct=0.004s uht=0.065s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10088\n2026-11-20T14:01:29Z edge-gw-03 192.0.2.88 - - \"POST /api/v2/auth/token HTTP/2.0\" status=200 bytes=2203 rt=0.075s uct=0.004s uht=0.072s \"okhttp/4.12.0-enterprise-client\" req_id=req_10089\n2026-11-20T14:01:30Z edge-gw-01 10.42.18.9 - - \"POST /healthz HTTP/2.0\" status=200 bytes=2222 rt=0.082s uct=0.004s uht=0.079s \"kube-probe/1.31\" req_id=req_10090\n2026-11-20T14:01:31Z edge-gw-02 172.16.4.201 - - \"POST /api/v2/catalog/items?limit=50&cursor=eyJpZCI6OTkxfQ== HTTP/2.0\" status=201 bytes=2241 rt=0.089s uct=0.004s uht=0.086s \"Stripe/1.0 (+https://stripe.com/docs/webhooks)\" req_id=req_10091\n2026-11-20T14:01:32Z edge-gw-03 192.168.100.14 - - \"POST /api/v2/webhooks/stripe HTTP/2.0\" status=200 bytes=2260 rt=0.096s uct=0.004s uht=0.093s \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0\" req_id=req_10092\n2026-11-20T14:01:33Z edge-gw-01 10.42.18.9 - - \"POST /api/v2/users/preferences HTTP/2.0\" status=200 bytes=2279 rt=0.103s uct=0.004s uht=0.100s \"okhttp/4.12.0-enterprise-client\" req_id=req_10093\n2026-11-20T14:01:34Z edge-gw-02 203.0.113.77 - - \"POST /static/bundle.8f92a1c.js HTTP/2.0\" status=200 bytes=2298 rt=0.110s uct=0.004s uht=0.107s \"kube-probe/1.31\" req_id=req_10094"
+              },
+              {
+                "role": "user",
+                "content": "Extract all unique client IPv4 addresses appearing in the nginx log lines above, sorted lexicographically ascending. Return strict JSON: `{\"unique_ips\": [...]}`."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "conversation_id": "sample_08",
+      "session_id": "sess_fcffa4a793",
+      "turns": [
+        {
+          "turn_index": 1,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "tools": [
+              {
+                "type": "function",
+                "function": {
+                  "name": "convert_currency",
+                  "description": "Convert an amount from one ISO-4217 currency code to another.",
+                  "parameters": {
+                    "type": "object",
+                    "properties": {
+                      "amount": {
+                        "type": "number"
+                      },
+                      "from_currency": {
+                        "type": "string"
+                      },
+                      "to_currency": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "amount",
+                      "from_currency",
+                      "to_currency"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            ],
+            "tool_choice": "auto",
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "Use the currency tool to convert 250.50 EUR into RSD."
+              }
+            ]
+          }
+        },
+        {
+          "turn_index": 2,
+          "request": {
+            "stream": true,
+            "temperature": 0,
+            "tools": [
+              {
+                "type": "function",
+                "function": {
+                  "name": "convert_currency",
+                  "description": "Convert an amount from one ISO-4217 currency code to another.",
+                  "parameters": {
+                    "type": "object",
+                    "properties": {
+                      "amount": {
+                        "type": "number"
+                      },
+                      "from_currency": {
+                        "type": "string"
+                      },
+                      "to_currency": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "amount",
+                      "from_currency",
+                      "to_currency"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              }
+            ],
+            "new_messages": [
+              {
+                "role": "tool",
+                "tool_call_id": "call_dev_fx_1",
+                "content": "{\"converted_amount\": 29321.03, \"currency\": \"RSD\", \"rate\": 117.05}"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "conversation_id": "sample_09",
+      "session_id": "sess_9c26d4c0d4",
+      "turns": [
+        {
+          "turn_index": 1,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "new_messages": [
+              {
+                "role": "system",
+                "content": "DISTRIBUTED FENCING LEASE SERVICE SPECIFICATION (`lease_coordinator.py`)\nContext: Multi-region storage writers acquire leases from a 5-node Raft coordinator before writing blocks to object storage.\nKey invariants:\n  L-1: Every lease grant increments a monotonically increasing 64-bit `fencing_token` persisted in the Raft log.\n  L-2: Storage nodes reject any write carrying `req.fencing_token < highest_seen_token[resource_id]`.\n  L-3: Lease renewal (`heartbeat`) extends `expires_at_mono` on the leader ONLY if `fencing_token == current_holder_token`.\n  L-4: Leader step-down or partition must never issue overlapping leases with identical or decreasing `fencing_token`.\n\n# Storage shard configuration #00: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-00\n# Storage shard configuration #01: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-01\n# Storage shard configuration #02: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-02\n# Storage shard configuration #03: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-03\n# Storage shard configuration #04: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-04\n# Storage shard configuration #05: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-05\n# Storage shard configuration #06: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-06\n# Storage shard configuration #07: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-07\n# Storage shard configuration #08: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-08\n# Storage shard configuration #09: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-09\n# Storage shard configuration #10: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-10\n# Storage shard configuration #11: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-11\n# Storage shard configuration #12: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-12\n# Storage shard configuration #13: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-13\n# Storage shard configuration #14: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-14\n# Storage shard configuration #15: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-15\n# Storage shard configuration #16: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-16\n# Storage shard configuration #17: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-17\n# Storage shard configuration #18: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-18\n# Storage shard configuration #19: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-19\n# Storage shard configuration #20: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-20\n# Storage shard configuration #21: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-21\n# Storage shard configuration #22: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-22\n# Storage shard configuration #23: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-23\n# Storage shard configuration #24: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-24\n# Storage shard configuration #25: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-25\n# Storage shard configuration #26: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-26\n# Storage shard configuration #27: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-27\n# Storage shard configuration #28: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-28\n# Storage shard configuration #29: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-29\n# Storage shard configuration #30: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-30\n# Storage shard configuration #31: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-31\n# Storage shard configuration #32: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-32\n# Storage shard configuration #33: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-33\n# Storage shard configuration #34: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-34\n# Storage shard configuration #35: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-35\n# Storage shard configuration #36: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-36\n# Storage shard configuration #37: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-37\n# Storage shard configuration #38: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-38\n# Storage shard configuration #39: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-39\n# Storage shard configuration #40: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-40\n# Storage shard configuration #41: quorum=3/5 lease_ttl_ms=10000 grace_skew_ms=250 region=eu-central-shard-41"
+              },
+              {
+                "role": "user",
+                "content": "Why is checking `time.time() < lease.expires_at` on the client insufficient to prevent split-brain storage corruption during a GC pause, and how do `L-1` + `L-2` solve it?"
+              }
+            ]
+          }
+        },
+        {
+          "turn_index": 2,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "Show how to enforce `L-2` on S3 + DynamoDB when S3 `PutObject` cannot compare integer fencing tokens directly, avoiding payload overwrite races."
+              }
+            ]
+          }
+        },
+        {
+          "turn_index": 3,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "If partitioned Leader 1 renews heartbeats locally without Raft `ReadIndex`, trace how two clients hold active leases concurrently and state whether `L-2` still prevents storage corruption."
+              }
+            ]
+          }
+        },
+        {
+          "turn_index": 4,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "response_format": {
+              "type": "json_object"
+            },
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "Over `lease_ttl_ms = 10000`, if Node A's monotonic clock drifts `+500 ppm` (+0.05%) and Node B's drifts `-500 ppm` (-0.05%), how many milliseconds of relative drift accumulate between them? Return `{\"max_relative_drift_ms\": number}`."
+              }
+            ]
+          }
+        },
+        {
+          "turn_index": 5,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "Write a concise Python `FencedResourceTable` using `sqlite3` in WAL mode enforcing `L-1`, `L-2`, and `L-3` atomically."
+              }
+            ]
+          }
+        },
+        {
+          "turn_index": 6,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "response_format": {
+              "type": "json_object"
+            },
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "List the four invariant IDs (`L-...`) from the initial spec sorted ascending as `{\"invariants\": [...]}`."
+              }
+            ]
+          }
+        },
+        {
+          "turn_index": 7,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "response_format": {
+              "type": "json_object"
+            },
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "Write a Conventional Commit subject (`feat(lease): ...`, <= 72 chars) for this change as `{\"commit\": \"...\"}`."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "conversation_id": "sample_10",
+      "session_id": "sess_8e23531f07",
+      "turns": [
+        {
+          "turn_index": 1,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "response_format": {
+              "type": "json_object"
+            },
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "Extract all host ports published in this Docker Compose file as sorted integers in JSON `{\"host_ports\": [...]}`:\n```yaml\nservices:\n  gateway:\n    image: ghcr.io/acme/gateway:1.14.2\n    ports:\n      - \"8080:80\"\n      - \"8443:443\"\n    environment:\n      - LOG_LEVEL=info\n      - UPSTREAM_TIMEOUT_MS=2500\n    healthcheck:\n      test: [\"CMD\", \"curl\", \"-f\", \"http://localhost/healthz\"]\n      interval: 10s\n      timeout: 3s\n      retries: 4\n      start_period: 15s\n  worker:\n    image: ghcr.io/acme/worker:1.14.2\n    ports:\n      - \"9090:9090\"\n    environment:\n      - QUEUE_CONCURRENCY=8\n```"
+              }
+            ]
+          }
+        },
+        {
+          "turn_index": 2,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "response_format": {
+              "type": "json_object"
+            },
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "Convert `gateway.environment` from list syntax into a JSON key-value object with string values: `{\"LOG_LEVEL\": \"...\", \"UPSTREAM_TIMEOUT_MS\": \"...\"}`."
+              }
+            ]
+          }
+        },
+        {
+          "turn_index": 3,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "Output ONLY the updated `image:` line for `gateway` bumped to tag `1.15.0` (keep `image: ` prefix, no code fences)."
+              }
+            ]
+          }
+        },
+        {
+          "turn_index": 4,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "response_format": {
+              "type": "json_object"
+            },
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "Extract `gateway.healthcheck` timing numbers in seconds as JSON `{\"interval_sec\": int, \"timeout_sec\": int, \"retries\": int, \"start_period_sec\": int}`."
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "conversation_id": "sample_11",
+      "session_id": "sess_9cb647e1ad",
+      "turns": [
+        {
+          "turn_index": 1,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "response_format": {
+              "type": "json_object"
+            },
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "Parse these semicolon-delimited rows into JSON `{\"items\": [{\"sku\": str, \"qty\": int, \"in_stock\": bool}, ...]}` preserving row order:\nsku;qty;in_stock\nKB-77;14;true\nMS-12;0;false"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "conversation_id": "sample_12",
+      "session_id": "sess_4706f70762",
+      "turns": [
+        {
+          "turn_index": 1,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "response_format": {
+              "type": "json_object"
+            },
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "Given retry formula `delay_sec(attempt) = min(60, 2 * (3 ** (attempt - 1)))` for 1-indexed `attempt`, return delays for attempts 1, 2, and 3 as JSON `{\"delays\": [int, int, int]}`."
+              }
+            ]
+          }
+        },
+        {
+          "turn_index": 2,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "response_format": {
+              "type": "json_object"
+            },
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "Under that same formula, what is the lowest 1-indexed `attempt` number whose delay hits the `60` second cap? Return `{\"first_capped_attempt\": int}`."
+              }
+            ]
+          }
+        },
+        {
+          "turn_index": 3,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "Our webhook worker pulls jobs from SQS with `VisibilityTimeout = 30s`, but its outgoing `httpx` client uses `timeout = 45.0s` before deleting the SQS message on `200 OK`. Customers report receiving duplicate POST webhooks whenever their endpoint takes ~38 seconds to respond, AND occasionally the first worker's late `DeleteMessage` fails or deletes a re-queued handle. Explain the exact lifecycle race and design a complete fix covering both queue lease management and receiver-side safety."
+              }
+            ]
+          }
+        },
+        {
+          "turn_index": 4,
+          "request": {
+            "stream": false,
+            "temperature": 0,
+            "response_format": {
+              "type": "json_object"
+            },
+            "new_messages": [
+              {
+                "role": "user",
+                "content": "Using the original `delay_sec(attempt) = min(60, 2 * (3 ** (attempt - 1)))` formula, what is the exact sum of sleep delays across attempts `1` through `6` inclusive? Return `{\"total_sleep_sec\": int}`."
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
