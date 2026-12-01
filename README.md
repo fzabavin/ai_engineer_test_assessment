@@ -59,7 +59,7 @@ conversations your router will see; replay it as shown below.
 
 This is an MVP exercise, not a production system: we care about your routing
 idea and its measured cost/quality results, not about sophisticated
-machinery. I understand that you guys have lives to live and the GTA 6 is
+machinery. I understand that you guys have lives to live and the GTA 6 is out
 there — take the simplest path that demonstrably improves quality per
 dollar.
 
@@ -67,9 +67,9 @@ Rules:
 
 - **All inference goes through OpenRouter** with the provided key. Calling
   any other LLM endpoint disqualifies the submission.
-- `openrouter/auto*` models are blocked by the key.
+- `openrouter/auto*` models are obviously forbidden :)
 - Goal: **the highest answer quality per dollar.** Spend is read from
-  OpenRouter billing, not from your responses.
+  OpenRouter billing.
 - The assessment runs send no `model` field — every request goes through
   your router. Pinning is for manual experiments only.
 
@@ -85,8 +85,9 @@ You need [Docker](https://docs.docker.com/get-docker/).
    cp .env.example .env
    ```
 
-   The key is scoped and credit-capped. Check the remaining balance any
-   time with:
+   The key is scoped and capped at **$15**. If you need a higher limit or
+   have any other questions, contact me at [t.me/fzabavin](https://t.me/fzabavin).
+   Check the remaining balance any time with:
 
    ```bash
    export $(grep -v '^#' .env | xargs) && \
@@ -149,5 +150,5 @@ within a conversation stay sequential). The raw JSON report lands in
 ## Submission
 
 - Push your work to your fork and keep the fork private; open a PR back or
-  grant the reviewer access.
+  grant the reviewer access (fzabavin on Github)
 - Add a short `NOTES.md` describing your routing approach.
