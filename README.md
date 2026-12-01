@@ -40,11 +40,16 @@ is reachable through that single request shape. There is no Anthropic
 
 ## Your task
 
-Replace `choose_model` in `src/ai_gateway/routing.py` — the only stub in the
-codebase — with your router. It receives the full request body and the
-session id and returns the OpenRouter model id the request is forwarded
-with. The `TODO(assessment)` marker points at it. Your gateway must also
-emit the `x-model-used` header on every response.
+Give the gateway its routing brain: every request that arrives without a
+pinned `model` must be answered by the OpenRouter model that maximizes
+answer quality per dollar. The natural starting point is the `choose_model`
+stub in `src/ai_gateway/routing.py` (marked `TODO(assessment)`), which
+currently makes the gateway answer `501` — but you are not limited to it.
+
+**You may change, edit, or add any file in this repository** — new modules,
+state, caches, configuration, anything — as long as the contract above
+holds: unpinned requests go through your routing logic and every response
+carries a correct `x-model-used` header.
 
 Rules:
 
