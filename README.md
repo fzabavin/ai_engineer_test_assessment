@@ -51,6 +51,18 @@ state, caches, configuration, anything — as long as the contract above
 holds: unpinned requests go through your routing logic and every response
 carries a correct `x-model-used` header.
 
+How you get there is up to you: pre-select a short list of models and route
+within it, or route across everything
+[OpenRouter's model list](https://openrouter.ai/models) exposes — both are
+fine. `candidate_sample_conversations.json` gives you a feel for the kind of
+conversations your router will see; replay it as shown below.
+
+This is an MVP exercise, not a production system: we care about your routing
+idea and its measured cost/quality results, not about sophisticated
+machinery. I understand that you guys have lives to live and the GTA 6 is
+there — take the simplest path that demonstrably improves quality per
+dollar.
+
 Rules:
 
 - **All inference goes through OpenRouter** with the provided key. Calling
