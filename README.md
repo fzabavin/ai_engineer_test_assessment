@@ -97,8 +97,11 @@ You need [Docker](https://docs.docker.com/get-docker/).
 ## Run the gateway
 
 ```bash
-docker build -t ai-gateway-assessment . && docker run --rm -p 30069:30069 --env-file .env ai-gateway-assessment
+docker build -t ai-gateway-assessment . && docker run -d --name ai-gateway-assessment --rm -p 30069:30069 --env-file .env ai-gateway-assessment
 ```
+
+The container runs in the background (`-d`); stop it later with
+`docker stop ai-gateway-assessment`.
 
 Confirm it is up:
 
