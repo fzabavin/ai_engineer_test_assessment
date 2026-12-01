@@ -1,0 +1,14 @@
+.git
+.idea
+.claude
+.mcp.json
+.env
+.venv
+assessment_files/
+plan/
+results/
+tests/
+prettifier/
+candidate_sample_conversations.json
+__pycache__
+*.pyc
