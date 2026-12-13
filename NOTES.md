@@ -36,11 +36,12 @@ better, and a cheap model everywhere else.
    `gpt-6.2-sol` fails 4 of 31 sample turns and 7 of 18 held-out turns. The gateway
    adds a one-line system hint only when the word is missing.
 
-4. **Style prompt per tier.** "Answer exactly what is asked" for simple, and
-   "lead with the answer, no preamble, about 350 words" for standard and hard.
-   The client's own instructions come later in the prompt and win. Measured
-   effect: **-18 % cost** ($0.115 → $0.094 per sample run) with the same exact-answer
-   accuracy, and the judge scored it the same or slightly higher (see below).
+4. **Style prompt, measured and partly rolled back.** "Answer exactly what is
+   asked" for the simple tier. I also tried a "lead with the answer, ~350 words"
+   prompt on standard and hard: it cut cost by **18 %** ($0.115 → $0.094 per sample
+   run) with the same exact-answer accuracy, but the judge score on hard turns fell
+   from **8.25 to 7.75**. Quality comes first here, so that prompt is off for standard
+   and hard (still in `router_config.py` for A/B).
 
 5. **Caching.** Measured from usage: OpenAI, DeepSeek, Gemini and Qwen cache
    repeated prefixes on their own (14–55 % of input tokens served from cache).
@@ -84,13 +85,14 @@ Single model pinned on the sample set (31 turns), with cost per run from
 
 | run | accuracy | $ / run |
 |---|---|---|
-| sample set, no style prompt | 100 % (31/31) | 0.115 |
-| sample set, with style prompt | 100 % (31/31) | **0.094** |
+| sample set, final config (no style prompt on hard) | 100 % (31/31), judge **8.25** | 0.115 |
+| sample set, style prompt on all tiers (rejected) | 100 % (31/31), judge 7.75 | 0.094 |
 | held-out set (22 turns) | 100 % (22/22) | 0.023 |
 
-The router matches the best single models on exact answers. On hard turns it
-gets gpt-6.2-sol quality (judge 8.6 vs 9.1 for Sonnet) at **about 1/6 of
-Sonnet's cost**.
+The router matches the best single models on exact answers. In the final judge
+round (all 11 variants scored together; same-round baselines: Sonnet 9.1, sol 8.0,
+terra 8.0, haiku 7.1, luna 6.9, grok 3.8) it scored **8.25 on hard turns: second
+only to Sonnet, at about 1/5 of Sonnet's cost** ($0.115 vs $0.614 per run).
 
 ## Limitations / next steps
 

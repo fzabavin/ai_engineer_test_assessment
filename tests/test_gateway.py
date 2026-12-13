@@ -252,7 +252,7 @@ def test_style_prompt_goes_first_and_client_system_follows():
 
     c = _client(handler)
     c.post('/v1/chat/completions', json={'messages': [
-        {'role': 'system', 'content': 'client rules'}, {'role': 'user', 'content': 'Explain why X'}]})
+        {'role': 'system', 'content': 'client rules'}, {'role': 'user', 'content': 'Extract the ids as a list'}]})
     msgs = seen[0]['messages']
-    assert msgs[0]['role'] == 'system' and 'concise' in msgs[0]['content']
+    assert msgs[0]['role'] == 'system' and 'exactly what is asked' in msgs[0]['content']
     assert msgs[1] == {'role': 'system', 'content': 'client rules'}

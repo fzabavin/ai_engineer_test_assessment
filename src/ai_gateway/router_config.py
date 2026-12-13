@@ -32,6 +32,8 @@ _CONCISE_SIMPLE = (
     'Answer exactly what is asked, in the requested format, with no preamble, '
     'explanations or closing remarks unless the user asks for them.'
 )
+# Measured: on standard/hard it cut cost 18 % but lowered the judge score
+# 8.25 -> 7.75, so it is kept only for the simple tier. Kept here for A/B.
 _CONCISE_DEEP = (
     'Be precise and concise. Lead with the direct answer, then give only the '
     'reasoning or code needed to support it. No preamble, no restating the '
@@ -64,7 +66,6 @@ DEFAULT_CONFIG: dict[str, Any] = {
                 'deepseek/deepseek-v4-pro',
             ],
             'params': {'reasoning': {'effort': 'medium'}},
-            'system_prompt': _CONCISE_DEEP,
         },
         HARD: {
             # Deep explanations, audits, design, non-trivial code.
@@ -76,7 +77,6 @@ DEFAULT_CONFIG: dict[str, Any] = {
                 'openai/gpt-6.1-terra',
             ],
             'params': {'reasoning': {'effort': 'medium'}},
-            'system_prompt': _CONCISE_DEEP,
         },
     },
     # Applied to every routed request. Deliberately NOT
