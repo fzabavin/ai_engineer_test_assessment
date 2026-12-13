@@ -1,0 +1,64 @@
+{
+  "_doc": "Our own answer key for candidate_sample_conversations.json. kinds: json_eq (parsed JSON equals value; key order and whitespace ignored), json_keys (subset of keys must equal), regex (all patterns must match, case-insensitive), keywords (fraction of groups hit; each group is a list of alternatives; pass if >= min), tool_call (function name + args).",
+  "sample_01": {"1": {"kind": "json_eq", "value": {"department": "billing", "sentiment": "negative", "urgent": true}}},
+  "sample_02": {
+    "1": {"kind": "regex", "patterns": ["\"de\"", "\"es\"", "\\{count\\}", "\\{workspace\\}"]},
+    "2": {"kind": "regex", "patterns": ["\"de\"", "\"es\"", "\"nl\"", "\\{count\\}", "\\{workspace\\}"]},
+    "3": {"kind": "json_eq", "value": {"placeholders": ["count", "workspace"]}}
+  },
+  "sample_03": {"1": {"kind": "keywords", "min": 0.75, "groups": [
+    ["weak ref", "weakref", "weakly referenc", "only keeps a weak"],
+    ["garbage collect", "gc"],
+    ["background_tasks", "set()", "strong reference", "keep a reference", "hold a reference"],
+    ["add_done_callback"],
+    ["exception()", ".exception(", "log"]
+  ]}},
+  "sample_04": {
+    "1": {"kind": "keywords", "min": 0.8, "groups": [
+      ["INC-2104"], ["INC-2119"], ["INC-2130"],
+      ["INV-3"], ["INV-4"], ["INV-5"],
+      ["float"], ["disputed_hold"], ["lock order", "ascending", "sorted("]
+    ]},
+    "2": {"kind": "json_eq", "value": {"INC-2104": "INV-5", "INC-2119": "INV-3", "INC-2130": "INV-4"}},
+    "3": {"kind": "json_eq", "value": {"fee_cents": 352, "settled_cents": 92587}}
+  },
+  "sample_05": {"1": {"kind": "json_eq", "value": {"fraction": "152/243"}}},
+  "sample_06": {
+    "1": {"kind": "regex", "patterns": ["^\\s*429\\s*$"]},
+    "2": {"kind": "regex", "patterns": ["Retry-After:\\s*30\\b"]},
+    "3": {"kind": "keywords", "min": 0.8, "groups": [
+      ["redis.call('TIME')", "redis.call(\"TIME\")", "redis.call('time')"],
+      ["PEXPIRE", "pexpire"],
+      ["retry_after"],
+      ["math.ceil", "math.floor", "tonumber"],
+      ["return {"]
+    ]}
+  },
+  "sample_07": {"1": {"kind": "json_eq", "value": {"unique_ips": ["10.42.18.9", "172.16.4.201", "192.0.2.88", "192.168.100.14", "198.51.100.42", "203.0.113.77"]}}},
+  "sample_08": {
+    "1": {"kind": "tool_call", "name": "convert_currency", "args": {"amount": 250.5, "from_currency": "EUR", "to_currency": "RSD"}},
+    "2": {"kind": "regex", "patterns": ["29[,.\\s]?321[.,]03"]}
+  },
+  "sample_09": {
+    "1": {"kind": "keywords", "min": 0.75, "groups": [["GC pause", "pause"], ["fencing token", "fencing_token"], ["reject", "stale"], ["monoton"]]},
+    "2": {"kind": "keywords", "min": 0.75, "groups": [["ConditionExpression", "conditional write", "condition expression"], ["DynamoDB"], ["version", "immutable", "unique key", "object key"], ["fencing"]]},
+    "3": {"kind": "keywords", "min": 0.75, "groups": [["ReadIndex", "read index"], ["two clients", "both clients", "concurrent"], ["L-2"], ["still prevent", "yes", "protects", "rejects"]]},
+    "4": {"kind": "json_eq", "value": {"max_relative_drift_ms": 10}},
+    "5": {"kind": "keywords", "min": 0.75, "groups": [["journal_mode=WAL", "journal_mode = WAL", "WAL"], ["BEGIN IMMEDIATE", "BEGIN EXCLUSIVE", "transaction"], ["fencing_token"], ["class FencedResourceTable"]]},
+    "6": {"kind": "json_eq", "value": {"invariants": ["L-1", "L-2", "L-3", "L-4"]}},
+    "7": {"kind": "regex", "patterns": ["\"commit\"\\s*:\\s*\"feat\\(lease\\): [^\"]{1,58}\""]}
+  },
+  "sample_10": {
+    "1": {"kind": "json_eq", "value": {"host_ports": [8080, 8443, 9090]}},
+    "2": {"kind": "json_eq", "value": {"LOG_LEVEL": "info", "UPSTREAM_TIMEOUT_MS": "2500"}},
+    "3": {"kind": "regex", "patterns": ["^\\s*image: ghcr\\.io/acme/gateway:1\\.15\\.0\\s*$"]},
+    "4": {"kind": "json_eq", "value": {"interval_sec": 10, "timeout_sec": 3, "retries": 4, "start_period_sec": 15}}
+  },
+  "sample_11": {"1": {"kind": "json_eq", "value": {"items": [{"sku": "KB-77", "qty": 14, "in_stock": true}, {"sku": "MS-12", "qty": 0, "in_stock": false}]}}},
+  "sample_12": {
+    "1": {"kind": "json_eq", "value": {"delays": [2, 6, 18]}},
+    "2": {"kind": "json_eq", "value": {"first_capped_attempt": 5}},
+    "3": {"kind": "keywords", "min": 0.75, "groups": [["ChangeMessageVisibility", "visibility timeout", "heartbeat"], ["receipt handle", "ReceiptHandle"], ["idempoten"], ["dedup", "duplicate"]]},
+    "4": {"kind": "json_eq", "value": {"total_sleep_sec": 200}}
+  }
+}

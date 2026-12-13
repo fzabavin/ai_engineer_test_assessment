@@ -26,7 +26,7 @@ import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
-from ai_gateway import openrouter, routing
+from ai_gateway import openrouter, routing, validate
 
 logger = logging.getLogger('ai_gateway')
 
@@ -327,6 +327,43 @@ def _streaming_response(
     )
 
 
+async def _escalate_if_broken(
+    client: httpx.AsyncClient,
+    url: str,
+    headers: dict[str, str],
+    body: dict[str, Any],
+    upstream: httpx.Response,
+    model: str,
+    escalation_model: str,
+    escalation_params: dict[str, Any],
+) -> Response | None:
+    """Check a buffered answer for free; re-ask one tier up if it is broken.
+
+    Returns the escalated response, or ``None`` to keep the original one
+    (answer fine, or the stronger model failed too).
+    """
+    try:
+        payload = upstream.json()
+    except ValueError:
+        payload = {}
+    problem = validate.check_response(body, payload)
+    if problem is None:
+        return None
+    logger.info(f'answer check failed model={model}: {problem}; escalating to {escalation_model}')
+    try:
+        retry = await _send_upstream(
+            client, url, headers,
+            {**escalation_params, **routing.add_cache_breakpoints(body, escalation_model),
+             'model': escalation_model},
+        )
+    except httpx.TransportError as exc:
+        logger.warning(f'escalation transport error: {exc}')
+        return None
+    if retry.status_code >= 300:
+        return None
+    return _upstream_response(retry, escalation_model)
+
+
 @app.post('/v1/chat/completions')
 async def chat_completions(request: Request) -> Response:
     """Forward a chat completion to OpenRouter and relay the response.
@@ -356,29 +393,66 @@ async def chat_completions(request: Request) -> Response:
         return JSONResponse(status_code=400, content=_INVALID_JSON_BODY)
     session_id = _extract_session_id(request, body)
     requested = _pop_requested_model(body)
-    if requested is None:
+    if requested is not None:
+        # Pinned: forward as given, no router, no fallback, no extra params.
+        candidates = [requested]
+        extra_params: dict[str, Any] = {}
+        escalation = None
+    else:
         try:
-            requested = routing.choose_model(body, session_id)
+            plan = routing.plan_route(body, session_id)
         except NotImplementedError:
             return JSONResponse(
                 status_code=501,
                 content=_ROUTER_NOT_IMPLEMENTED,
             )
-    body['model'] = requested
+        candidates = plan.models
+        extra_params = plan.params
+        body = routing.ensure_json_hint(body)
+        body = routing.apply_system_prompt(body, plan.system_prompt)
+        escalation = plan.escalation_model
     client: httpx.AsyncClient = request.app.state.http_client
     headers = openrouter.upstream_headers(
         openrouter.get_settings().openrouter_api_key,
     )
-    try:
-        upstream = await _send_upstream(
-            client,
-            openrouter.build_upstream_url(),
-            headers,
-            body,
-        )
-    except httpx.TransportError as exc:
-        logger.warning(f'upstream transport error: {exc}')
-        return JSONResponse(status_code=502, content=_UPSTREAM_UNREACHABLE)
-    if body.get('stream'):
-        return _streaming_response(upstream, body['model'])
-    return _upstream_response(upstream, body['model'])
+    url = openrouter.build_upstream_url()
+    last_error: Response | None = None
+    for attempt, model in enumerate(candidates):
+        # Pinned requests stay untouched; routed ones get cache markers.
+        routed_body = body if requested is not None else routing.add_cache_breakpoints(body, model)
+        upstream_body = {**extra_params, **routed_body, 'model': model}
+        try:
+            upstream = await _send_upstream(client, url, headers, upstream_body)
+        except httpx.TransportError as exc:
+            logger.warning(f'upstream transport error model={model}: {exc}')
+            last_error = JSONResponse(
+                status_code=502,
+                content=_UPSTREAM_UNREACHABLE,
+                headers=_response_headers(model),
+            )
+            continue
+        is_last = attempt == len(candidates) - 1
+        retryable = upstream.status_code >= 400 and upstream.status_code not in (401, 402)
+        if retryable and not is_last:
+            # Model/provider unavailable or rejected the params: try the
+            # next model of the tier instead of failing the turn.
+            if body.get('stream'):
+                await upstream.aread()
+                await upstream.aclose()
+            logger.warning(
+                f'upstream {upstream.status_code} for model={model}: '
+                f'{upstream.text[:300]!r}; falling back',
+            )
+            continue
+        if body.get('stream'):
+            return _streaming_response(upstream, model)
+        if escalation and upstream.status_code < 300:
+            escalated = await _escalate_if_broken(
+                client, url, headers, body, upstream, model,
+                escalation, plan.escalation_params,
+            )
+            if escalated is not None:
+                return escalated
+        return _upstream_response(upstream, model)
+    assert last_error is not None
+    return last_error
