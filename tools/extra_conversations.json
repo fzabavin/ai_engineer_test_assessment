@@ -1,0 +1,538 @@
+{
+ "dataset_name": "extra_conversations",
+ "version": "1.0.0",
+ "summary_counts": {
+  "total_items": 18,
+  "total_turns": 22
+ },
+ "conversations": [
+  {
+   "conversation_id": "x01",
+   "session_id": "sess_x01",
+   "turns": [
+    {
+     "turn_index": 1,
+     "request": {
+      "stream": false,
+      "temperature": 0,
+      "response_format": {
+       "type": "json_object"
+      },
+      "new_messages": [
+       {
+        "role": "user",
+        "content": "Sentiment of this review as JSON {\"sentiment\": \"positive|neutral|negative\"}: \"The update broke my exports again, third time this month.\""
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "conversation_id": "x02",
+   "session_id": "sess_x02",
+   "turns": [
+    {
+     "turn_index": 1,
+     "request": {
+      "stream": false,
+      "temperature": 0,
+      "new_messages": [
+       {
+        "role": "user",
+        "content": "What's wrong with this Go program and what does it print?\n```go\npackage main\nimport \"fmt\"\nfunc main() {\n    for i := 0; i < 3; i++ {\n        go func() { fmt.Println(i) }()\n    }\n}\n```"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "conversation_id": "x03",
+   "session_id": "sess_x03",
+   "turns": [
+    {
+     "turn_index": 1,
+     "request": {
+      "stream": false,
+      "temperature": 0,
+      "response_format": {
+       "type": "json_object"
+      },
+      "new_messages": [
+       {
+        "role": "user",
+        "content": "A bag has 3 red and 5 blue balls. Two balls are drawn without replacement. What is the probability both are red? Answer {\"p\": \"a/b\"} as a reduced fraction."
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "conversation_id": "x04",
+   "session_id": "sess_x04",
+   "turns": [
+    {
+     "turn_index": 1,
+     "request": {
+      "stream": false,
+      "temperature": 0,
+      "response_format": {
+       "type": "json_object"
+      },
+      "new_messages": [
+       {
+        "role": "user",
+        "content": "Извлеки все email-адреса из текста и верни JSON {\"emails\": [...]} в алфавитном порядке:\nПишите в поддержку ops@acme.io, по счетам — billing@acme.io. Анна (anna.k@mail.ru) в отпуске."
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "conversation_id": "x05",
+   "session_id": "sess_x05",
+   "turns": [
+    {
+     "turn_index": 1,
+     "request": {
+      "stream": false,
+      "temperature": 0,
+      "new_messages": [
+       {
+        "role": "user",
+        "content": "Почему SELECT ... FOR UPDATE SKIP LOCKED в PostgreSQL подходит для очереди задач и какие у такого подхода подводные камни?"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "conversation_id": "x06",
+   "session_id": "sess_x06",
+   "turns": [
+    {
+     "turn_index": 1,
+     "request": {
+      "stream": false,
+      "temperature": 0,
+      "tools": [
+       {
+        "type": "function",
+        "function": {
+         "name": "get_weather",
+         "description": "Current weather for a city.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "city": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "city"
+          ],
+          "additionalProperties": false
+         }
+        }
+       }
+      ],
+      "tool_choice": "required",
+      "new_messages": [
+       {
+        "role": "user",
+        "content": "What is the weather in Belgrade right now?"
+       }
+      ]
+     }
+    },
+    {
+     "turn_index": 2,
+     "request": {
+      "stream": true,
+      "temperature": 0,
+      "tools": [
+       {
+        "type": "function",
+        "function": {
+         "name": "get_weather",
+         "description": "Current weather for a city.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "city": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "city"
+          ],
+          "additionalProperties": false
+         }
+        }
+       }
+      ],
+      "new_messages": [
+       {
+        "role": "tool",
+        "tool_call_id": "call_x06_1",
+        "content": "{\"city\": \"Belgrade\", \"temp_c\": 7, \"condition\": \"light rain\"}"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "conversation_id": "x07",
+   "session_id": "sess_x07",
+   "turns": [
+    {
+     "turn_index": 1,
+     "request": {
+      "stream": false,
+      "temperature": 0,
+      "response_format": {
+       "type": "json_object"
+      },
+      "new_messages": [
+       {
+        "role": "user",
+        "content": "Sort [5, 3, 9, 1, 7] ascending and return {\"sorted\": [...]}."
+       }
+      ]
+     }
+    },
+    {
+     "turn_index": 2,
+     "request": {
+      "stream": false,
+      "temperature": 0,
+      "response_format": {
+       "type": "json_object"
+      },
+      "new_messages": [
+       {
+        "role": "user",
+        "content": "Now give the median of that list as {\"median\": int}."
+       }
+      ]
+     }
+    },
+    {
+     "turn_index": 3,
+     "request": {
+      "stream": false,
+      "temperature": 0,
+      "response_format": {
+       "type": "json_object"
+      },
+      "new_messages": [
+       {
+        "role": "user",
+        "content": "And the sum of squares of the original numbers as {\"sum_sq\": int}."
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "conversation_id": "x08",
+   "session_id": "sess_x08",
+   "turns": [
+    {
+     "turn_index": 1,
+     "request": {
+      "stream": false,
+      "temperature": 0,
+      "new_messages": [
+       {
+        "role": "user",
+        "content": "Implement an LRU cache class in Python with O(1) get and put and a fixed capacity."
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "conversation_id": "x09",
+   "session_id": "sess_x09",
+   "turns": [
+    {
+     "turn_index": 1,
+     "request": {
+      "stream": false,
+      "temperature": 0,
+      "response_format": {
+       "type": "json_schema",
+       "json_schema": {
+        "name": "person",
+        "strict": true,
+        "schema": {
+         "type": "object",
+         "properties": {
+          "name": {
+           "type": "string"
+          },
+          "age": {
+           "type": "integer"
+          }
+         },
+         "required": [
+          "name",
+          "age"
+         ],
+         "additionalProperties": false
+        }
+       }
+      },
+      "new_messages": [
+       {
+        "role": "user",
+        "content": "Extract the person: \"Marta Ilić, 34, joined the platform team in May.\""
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "conversation_id": "x10",
+   "session_id": "sess_x10",
+   "turns": [
+    {
+     "turn_index": 1,
+     "request": {
+      "stream": false,
+      "temperature": 0,
+      "response_format": {
+       "type": "json_object"
+      },
+      "new_messages": [
+       {
+        "role": "system",
+        "content": "JOB RUN LOG (id,status,duration)\njob-000,ok,35ms\njob-001,ok,260ms\njob-002,ok,152ms\njob-003,ok,702ms\njob-004,retrying,99ms\njob-005,retrying,442ms\njob-006,ok,40ms\njob-007,ok,233ms\njob-008,ok,527ms\njob-009,retrying,37ms\njob-010,retrying,213ms\njob-011,retrying,439ms\njob-012,ok,469ms\njob-013,retrying,294ms\njob-014,ok,787ms\njob-015,ok,724ms\njob-016,failed,358ms\njob-017,ok,169ms\njob-018,ok,791ms\njob-019,ok,114ms\njob-020,ok,399ms\njob-021,ok,377ms\njob-022,ok,628ms\njob-023,ok,836ms\njob-024,ok,757ms\njob-025,failed,559ms\njob-026,ok,397ms\njob-027,ok,575ms\njob-028,ok,859ms\njob-029,retrying,892ms\njob-030,ok,601ms\njob-031,ok,731ms\njob-032,ok,56ms\njob-033,ok,801ms\njob-034,ok,91ms\njob-035,ok,897ms\njob-036,ok,399ms\njob-037,ok,474ms\njob-038,ok,176ms\njob-039,ok,373ms\njob-040,ok,696ms\njob-041,ok,728ms\njob-042,ok,633ms\njob-043,ok,556ms\njob-044,ok,177ms\njob-045,failed,398ms\njob-046,ok,665ms\njob-047,retrying,234ms\njob-048,ok,873ms\njob-049,ok,244ms\njob-050,ok,834ms\njob-051,ok,420ms\njob-052,ok,77ms\njob-053,ok,590ms\njob-054,ok,227ms\njob-055,failed,415ms\njob-056,failed,156ms\njob-057,ok,152ms\njob-058,ok,772ms\njob-059,retrying,561ms\njob-060,ok,774ms\njob-061,retrying,448ms\njob-062,retrying,418ms\njob-063,ok,234ms\njob-064,ok,531ms\njob-065,failed,103ms\njob-066,ok,891ms\njob-067,ok,166ms\njob-068,ok,821ms\njob-069,failed,620ms\njob-070,ok,404ms\njob-071,failed,620ms\njob-072,failed,551ms\njob-073,ok,576ms\njob-074,ok,706ms\njob-075,ok,708ms\njob-076,retrying,778ms\njob-077,ok,797ms\njob-078,ok,124ms\njob-079,ok,455ms"
+       },
+       {
+        "role": "user",
+        "content": "How many jobs have status failed? Return {\"failed\": int}."
+       }
+      ]
+     }
+    },
+    {
+     "turn_index": 2,
+     "request": {
+      "stream": false,
+      "temperature": 0,
+      "response_format": {
+       "type": "json_object"
+      },
+      "new_messages": [
+       {
+        "role": "user",
+        "content": "List ids of failed jobs slower than 500ms, sorted, as {\"ids\": [...]}."
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "conversation_id": "x11",
+   "session_id": "sess_x11",
+   "turns": [
+    {
+     "turn_index": 1,
+     "request": {
+      "stream": false,
+      "temperature": 0,
+      "new_messages": [
+       {
+        "role": "user",
+        "content": "Reply with just yes or no: is 2^61 - 1 a prime number?"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "conversation_id": "x12",
+   "session_id": "sess_x12",
+   "turns": [
+    {
+     "turn_index": 1,
+     "request": {
+      "stream": false,
+      "temperature": 0,
+      "new_messages": [
+       {
+        "role": "user",
+        "content": "gRPC or REST for internal service-to-service calls in a Go + Python backend? Give a recommendation with the main trade-offs."
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "conversation_id": "x13",
+   "session_id": "sess_x13",
+   "turns": [
+    {
+     "turn_index": 1,
+     "request": {
+      "stream": false,
+      "temperature": 0,
+      "new_messages": [
+       {
+        "role": "user",
+        "content": "This returns the same user many times: SELECT u.id FROM users u JOIN orders o ON o.user_id = u.id WHERE o.total > 100; I need each user with at least one order over 100 exactly once. Give the corrected query."
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "conversation_id": "x14",
+   "session_id": "sess_x14",
+   "turns": [
+    {
+     "turn_index": 1,
+     "request": {
+      "stream": false,
+      "temperature": 0,
+      "response_format": {
+       "type": "json_object"
+      },
+      "new_messages": [
+       {
+        "role": "user",
+        "content": "What weekday was 2024-02-29? Return {\"weekday\": \"<English name>\"}."
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "conversation_id": "x15",
+   "session_id": "sess_x15",
+   "turns": [
+    {
+     "turn_index": 1,
+     "request": {
+      "stream": false,
+      "temperature": 0,
+      "new_messages": [
+       {
+        "role": "user",
+        "content": "Our image is 1.2 GB. Thoughts?\n```dockerfile\nFROM python:3.12\nCOPY . /app\nWORKDIR /app\nRUN pip install -r requirements.txt\nCMD [\"python\", \"main.py\"]\n```"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "conversation_id": "x16",
+   "session_id": "sess_x16",
+   "turns": [
+    {
+     "turn_index": 1,
+     "request": {
+      "stream": false,
+      "temperature": 0,
+      "new_messages": [
+       {
+        "role": "user",
+        "content": "After we enabled TLS on the internal load balancer, p99 latency between services jumped from 80 ms to 900 ms while CPU stayed flat. Where would you look first?"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "conversation_id": "x17",
+   "session_id": "sess_x17",
+   "turns": [
+    {
+     "turn_index": 1,
+     "request": {
+      "stream": false,
+      "temperature": 0,
+      "tools": [
+       {
+        "type": "function",
+        "function": {
+         "name": "create_ticket",
+         "description": "Open a support ticket.",
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "title": {
+            "type": "string"
+           },
+           "priority": {
+            "type": "string",
+            "enum": [
+             "low",
+             "normal",
+             "high"
+            ]
+           }
+          },
+          "required": [
+           "title",
+           "priority"
+          ],
+          "additionalProperties": false
+         }
+        }
+       }
+      ],
+      "tool_choice": {
+       "type": "function",
+       "function": {
+        "name": "create_ticket"
+       }
+      },
+      "new_messages": [
+       {
+        "role": "user",
+        "content": "Production checkout is down for all EU customers. Log it."
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "conversation_id": "x18",
+   "session_id": "sess_x18",
+   "turns": [
+    {
+     "turn_index": 1,
+     "request": {
+      "stream": true,
+      "temperature": 0,
+      "new_messages": [
+       {
+        "role": "user",
+        "content": "Reply with just the number: 17 * 23"
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}
